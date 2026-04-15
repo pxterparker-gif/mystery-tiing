@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: var(--font-sans, system-ui); background: transparent; color: var(--color-text-primary, #111); }
+
+  #app { padding: 12px; max-width: 900px; margin: 0 auto; }
+
+  .title-bar {
+    text-align: center;
+    padding: 16px 0 10px;
+  }
+  .title-bar h1 { font-size: 22px; font-weight: 500; letter-spacing: 1px; }
+  .title-bar p { font-size: 13px; color: var(--color-text-secondary); margin-top: 4px; }
+
+  .hud {
+    display: flex; gap: 10px; margin: 10px 0;
+    flex-wrap: wrap; align-items: stretch;
+  }
+  .hud-card {
+    background: var(--color-background-secondary, #f5f5f5);
+    border: 0.5px solid var(--color-border-tertiary);
+    border-radius: var(--border-radius-md, 8px);
+    padding: 10px 14px;
+    flex: 1; min-width: 120px;
+  }
+  .hud-card .label { font-size: 11px; color: var(--color-text-secondary); text-transform: uppercase; letter-spacing: .5px; }
+  .hud-card .value { font-size: 20px; font-weight: 500; margin-top: 2px; }
+  .heart { color: #e24b4a; font-size: 18px; margin-right: 2px; }
+  .heart.dead { opacity: 0.2; }
+
+  .unlocked-list {
+    display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px;
+  }
+  .unlocked-badge {
+    background: #1D9E75; color: #fff; border-radius: 20px;
+    padding: 2px 10px; font-size: 12px; font-weight: 500;
+  }
+
+  .board {
+    display: grid;
+    grid-template-columns: repeat(10, 1fr);
+    gap: 4px;
+    margin: 10px 0;
+  }
+  .cell {
+    border-radius: 6px;
+    border: 1.5px solid var(--color-border-tertiary);
+    padding: 5px 2px;
+    text-align: center;
+    cursor: default;
+    transition: transform .15s, box-shadow .15s;
+    background: var(--color-background-primary, #fff);
+    min-width: 0;
+  }
+  .cell .sym { font-size: 13px; font-weight: 500; }
+  .cell .num { font-size: 9px; color: var(--color-text-secondary); }
+  .cell .nm  { font-size: 8px; color: var(--color-text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .cell.player {
+    background: #378ADD; color: #fff; border-color: #185FA5;
+    transform: scale(1.12);
+    box-shadow: 0 0 0 3px #B5D4F4;
+  }
+  .cell.player .num, .cell.player .nm { color: #B5D4F4; }
+
+  .cell.unlocked {
+    background: #1D9E75; color: #fff; border-color: #0F6E56;
+  }
+  .cell.unlocked .num, .cell.unlocked .nm { color: #9FE1CB; }
+
+  .legend {
+    display: flex; gap: 12px; font-size: 11px; color: var(--color-text-secondary);
+    margin-bottom: 8px; flex-wrap: wrap;
+  }
+  .legend-dot { width: 10px; height: 10px; border-radius: 3px; display: inline-block; margin-right: 4px; vertical-align: middle; }
+
+  .btn {
+    display: block; width: 100%;
+    background: var(--color-background-primary); border: 1.5px solid var(--color-border-secondary);
+    border-radius: var(--border-radius-md, 8px);
+    padding: 12px; font-size: 16px; font-weight: 500;
+    cursor: pointer; color: var(--color-text-primary);
+    margin: 8px 0; transition: background .12s;
+  }
+  .btn:hover { background: var(--color-background-secondary); }
+  .btn.primary { background: #378ADD; color: #fff; border-color: #185FA5; }
+  .btn.primary:hover { background: #185FA5; }
+  .btn.danger { background: #e24b4a; color: #fff; border-color: #A32D2D; }
+
+  .modal-overlay {
+    position: absolute; inset: 0;
+    background: rgba(0,0,0,0.45);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 10;
+    border-radius: 12px;
+  }
+  .modal {
+    background: var(--color-background-primary, #fff);
+    border-radius: var(--border-radius-lg, 12px);
+    border: 0.5px solid var(--color-border-tertiary);
+    padding: 20px 24px;
+    width: 90%; max-width: 480px;
+  }
+  .modal h2 { font-size: 18px; font-weight: 500; margin-bottom: 6px; }
+  .modal .subtitle { font-size: 13px; color: var(--color-text-secondary); margin-bottom: 14px; }
+  .modal .question { font-size: 15px; font-weight: 500; margin-bottom: 12px; line-height: 1.5; }
+
+  .choice-btn {
+    display: block; width: 100%;
+    background: var(--color-background-secondary);
+    border: 1.5px solid var(--color-border-tertiary);
+    border-radius: var(--border-radius-md, 8px);
+    padding: 9px 12px; font-size: 14px;
+    cursor: pointer; text-align: left; margin-bottom: 6px;
+    color: var(--color-text-primary);
+    transition: background .1s, border-color .1s;
+  }
+  .choice-btn:hover { background: var(--color-background-primary); border-color: var(--color-border-primary); }
+  .choice-btn.correct { background: #EAF3DE; border-color: #3B6D11; color: #27500A; }
+  .choice-btn.wrong   { background: #FCEBEB; border-color: #A32D2D; color: #791F1F; }
+
+  .feedback { margin-top: 10px; padding: 10px 12px; border-radius: 8px; font-size: 14px; font-weight: 500; }
+  .feedback.ok  { background: #EAF3DE; color: #27500A; }
+  .feedback.bad { background: #FCEBEB; color: #791F1F; }
+
+  .troll-header { text-align: center; font-size: 28px; margin-bottom: 6px; }
+  .troll-title  { font-size: 18px; font-weight: 500; text-align: center; color: #D85A30; margin-bottom: 4px; }
+
+  .dice {
+    font-size: 40px; text-align: center; padding: 10px 0;
+    animation: spin .4s ease-out;
+  }
+  @keyframes spin { from { transform: rotate(-20deg) scale(0.6); opacity:0; } to { transform: none; opacity: 1; } }
+
+  .end-box {
+    border-radius: var(--border-radius-lg); padding: 24px;
+    text-align: center; margin: 20px 0;
+  }
+  .end-box.win  { background: #EAF3DE; border: 1.5px solid #3B6D11; }
+  .end-box.lose { background: #FCEBEB; border: 1.5px solid #A32D2D; }
+  .end-box h2   { font-size: 22px; font-weight: 500; margin-bottom: 8px; }
+  .end-box p    { font-size: 14px; color: var(--color-text-secondary); margin-bottom: 12px; }
+
+  .rules-box {
+    background: var(--color-background-secondary);
+    border: 0.5px solid var(--color-border-tertiary);
+    border-radius: var(--border-radius-lg);
+    padding: 16px 20px; margin: 10px 0 14px;
+    font-size: 13px; line-height: 2;
+    color: var(--color-text-secondary);
+  }
+
+  .relative { position: relative; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="title-bar">
+    <h1>Atomic Mystery</h1>
+    <p>Unit 3 Project &nbsp;|&nbsp; Period G</p>
+  </div>
+  <div id="root"></div>
+</div>
+
+<script>
+const SYMBOLS=["H","He","Li","Be","B","C","N","O","F","Ne","Na","Mg","Al","Si","P","S","Cl","Ar","K","Ca","Fe","Cu","Zn","Ag","Au","Hg","Pb","I","Br","Kr"];
+const NAMES=["Hydrogen","Helium","Lithium","Beryllium","Boron","Carbon","Nitrogen","Oxygen","Fluorine","Neon","Sodium","Magnesium","Aluminum","Silicon","Phosphorus","Sulfur","Chlorine","Argon","Potassium","Calcium","Iron","Copper","Zinc","Silver","Gold","Mercury","Lead","Iodine","Bromine","Krypton"];
+const ATOMIC=[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,26,29,30,47,79,80,82,53,35,36];
+const QUESTIONS=["What is Hydrogen's atomic number?","Helium belongs to which group?","Lithium is in which group on the periodic table?","Beryllium is in which period?","Boron is classified as which type of element?","Carbon's atomic number is?","Nitrogen makes up about what percentage of Earth's air?","Oxygen is essential for what process in our cells?","Fluorine is the most _____ element.","Neon is commonly used in what?","Sodium's symbol Na comes from which Latin word?","Magnesium burns with what colored flame?","Aluminum is the most abundant _____ in Earth's crust.","Silicon is widely used in which industry?","Phosphorus is critical for DNA and what molecule that stores energy?","Sulfur is famous for smelling like what?","Chlorine is commonly added to swimming pools for what purpose?","Argon is used to fill what kind of bulbs?","Potassium's symbol K comes from the Latin word?","Calcium is most important for what body structures?","Iron's chemical symbol Fe comes from the Latin word?","Copper's symbol Cu comes from the Latin word?","Zinc is used to coat steel to prevent what?","Silver has the highest _____ conductivity of all elements.","Gold's chemical symbol Au comes from the Latin word?","Mercury is unique because it is the only metal that is _____ at room temperature.","Lead's symbol Pb comes from the Latin word?","Iodine is essential for the proper function of which gland?","Bromine is one of only two elements that are _____ at room temperature.","Krypton comes from the Greek word meaning what?"];
+const CHOICES=[["1","2","3","4"],["Alkali metals","Noble gases","Halogens","Transition metals"],["Group 1","Group 2","Group 17","Group 18"],["Period 1","Period 2","Period 3","Period 4"],["Metal","Nonmetal","Metalloid","Noble gas"],["4","5","6","7"],["21%","50%","78%","95%"],["Respiration","Digestion","Photosynthesis only","Nuclear fusion"],["Reactive","Stable","Heavy","Magnetic"],["Fuel cells","Neon signs and lights","Rocket engines","Explosives"],["Natrium","Natricum","Natrus","Natrox"],["Red","Blue","Green","Bright white"],["Metal","Nonmetal","Metalloid","Noble gas"],["Electronics","Clothing","Food industry","Transportation"],["ATP","GTP","ADP","NAD"],["Fresh flowers","Rotten eggs","Burnt rubber","Sweet candy"],["Disinfection","Coloring","Heating","Softening"],["Incandescent","LED","Fluorescent","Halogen"],["Kalium","Kali","Kaleum","Kallus"],["Muscles and nerves","Bones and teeth","Skin and hair","Eyes and ears"],["Ferrum","Ferium","Ferrox","Ferrus"],["Cuprum","Curium","Cupus","Currum"],["Rust","Breaking","Melting","Exploding"],["Electrical","Thermal","Optical","Magnetic"],["Aurum","Aurox","Aureus","Auris"],["Liquid","Gas","Solid","Plasma"],["Plumbum","Plumbus","Plumbux","Plumbi"],["Pancreas","Thyroid gland","Liver","Kidney"],["Liquid","Gas","Plasma","Solid"],["Hidden","Bright","Heavy","Strange"]];
+const CORRECT=[0,1,0,1,2,2,2,0,0,1,0,3,0,0,0,1,0,0,0,1,0,0,0,0,0,1,0,1,0,0];
+
+const TROLL_Q=["TROLL RIDDLE: I have 6 protons and am the backbone of all life. What element am I?","TROLL RIDDLE: My symbol is Na and I explode in water. What am I?","TROLL RIDDLE: I am a noble gas with atomic number 2. What am I?","TROLL RIDDLE: My symbol is Au and kings wear me as crowns. What am I?","TROLL RIDDLE: I make up 78% of the air you breathe every second. What am I?","TROLL RIDDLE: My symbol is Hg and I am the only liquid metal at room temperature. What am I?","TROLL RIDDLE: I am the most reactive element with symbol F. What am I?"];
+const TROLL_C=[["Nitrogen","Carbon","Oxygen","Silicon"],["Nitrogen","Neon","Sodium","Nickel"],["Neon","Argon","Helium","Krypton"],["Aluminum","Argon","Gold","Gallium"],["Oxygen","Nitrogen","Carbon dioxide","Argon"],["Manganese","Magnesium","Mercury","Molybdenum"],["Iron","Fluorine","Francium","Fermium"]];
+const TROLL_A=[1,2,2,2,1,2,1];
+
+const GOAL=30;
+const DICE_FACES=["","⚀","⚁","⚂","⚃","⚄","⚅"];
+
+let state={
+  screen:'rules',
+  pos:0, lives:3, unlocked:[],
+  roll:null, isTroll:false,
+  trollIdx:0, elemIdx:0,
+  chosen:null, feedback:null,
+  phase:'idle'
+};
+
+function ri(n){return Math.floor(Math.random()*n);}
+
+function render(){
+  const root=document.getElementById('root');
+  if(state.screen==='rules'){root.innerHTML=rulesHTML();return;}
+  if(state.screen==='game'){root.innerHTML=gameHTML();return;}
+  if(state.screen==='win'||state.screen==='lose'){root.innerHTML=endHTML();return;}
+}
+
+function rulesHTML(){
+  return `
+  <div class="rules-box">
+    <b>How to play:</b><br>
+    Roll a dice (1–6) each turn and land on one of 30 periodic table elements.<br>
+    Answer the element question correctly to <b>unlock</b> it.<br>
+    Unlock <b>all 30 elements</b> on the board to win!<br>
+    Trolls appear randomly (30% chance), answer their riddle or lose a <span style="color:#e24b4a">life ♥</span>.<br>
+    You have <b>3 lives</b>. Lose all 3 and it's game over.
+  </div>
+  <button class="btn primary" onclick="startGame()">Start game →</button>`;
+}
+
+function gameHTML(){
+  const hudH=`
+  <div class="hud">
+    <div class="hud-card">
+      <div class="label">Lives</div>
+      <div class="value">${[0,1,2].map(i=>`<span class="heart${i<state.lives?'':' dead'}">♥</span>`).join('')}</div>
+    </div>
+    <div class="hud-card">
+      <div class="label">Elements unlocked</div>
+      <div class="value">${state.unlocked.length} / ${GOAL}</div>
+      <div class="unlocked-list">${state.unlocked.map(e=>`<span class="unlocked-badge">${e}</span>`).join('')}</div>
+    </div>
+    <div class="hud-card">
+      <div class="label">Position</div>
+      <div class="value">${SYMBOLS[state.pos]}</div>
+      <div class="num" style="font-size:12px;color:var(--color-text-secondary)">${NAMES[state.pos]}</div>
+    </div>
+  </div>`;
+
+  const legend=`<div class="legend">
+    <span><span class="legend-dot" style="background:#378ADD"></span>Your position</span>
+    <span><span class="legend-dot" style="background:#1D9E75"></span>Unlocked</span>
+    <span><span class="legend-dot" style="background:var(--color-background-primary);border:1.5px solid var(--color-border-tertiary)"></span>Not yet unlocked</span>
+  </div>`;
+
+  const boardH=`<div class="board">${SYMBOLS.map((s,i)=>{
+    const isP=i===state.pos, isU=state.unlocked.includes(NAMES[i]);
+    let cls='cell'+(isP?' player':isU?' unlocked':'');
+    return `<div class="${cls}"><div class="num">${ATOMIC[i]}</div><div class="sym">${s}</div><div class="nm">${NAMES[i]}</div></div>`;
+  }).join('')}</div>`;
+
+  let action='';
+  if(state.phase==='idle'){
+    action=`<button class="btn primary" onclick="doRoll()">Roll dice</button>`;
+  } else if(state.phase==='rolled'){
+    action=`<div class="dice">${DICE_FACES[state.roll]}</div>
+    <div style="text-align:center;font-size:15px;margin-bottom:8px">You rolled a <b>${state.roll}</b> — landed on <b>${NAMES[state.pos]}</b> (${SYMBOLS[state.pos]}, #${ATOMIC[state.pos]})</div>
+    <button class="btn primary" onclick="openQuestion()">Answer challenge →</button>`;
+  }
+
+  const modal=state.phase==='question'?questionModalHTML():'';
+
+  return `<div class="relative">${hudH}${legend}${boardH}${action}${modal}</div>`;
+}
+
+function questionModalHTML(){
+  const troll=state.isTroll;
+  const idx=troll?state.trollIdx:state.elemIdx;
+  const q=troll?TROLL_Q[idx]:QUESTIONS[state.elemIdx];
+  const ch=troll?TROLL_C[idx]:CHOICES[state.elemIdx];
+  const ans=troll?TROLL_A[idx]:CORRECT[state.elemIdx];
+  const chosen=state.chosen;
+  const done=chosen!==null;
+
+  const headerH=troll?`
+    <div class="troll-header">👺</div>
+    <div class="troll-title">A troll blocks your path!</div>
+    <div class="subtitle">Answer correctly or lose a life</div>`
+  :`<h2>${NAMES[state.elemIdx]} (${SYMBOLS[state.elemIdx]})</h2>
+    <div class="subtitle">Atomic number ${ATOMIC[state.elemIdx]}</div>`;
+
+  const choicesH=ch.map((c,i)=>{
+    let cls='choice-btn';
+    if(done){
+      if(i===ans)cls+=' correct';
+      else if(i===chosen&&chosen!==ans)cls+=' wrong';
+    }
+    return `<button class="${cls}" ${done?'disabled':''} onclick="pickAnswer(${i})">${i+1}. ${c}</button>`;
+  }).join('');
+
+  let fb='';
+  if(state.feedback){
+    fb=`<div class="feedback ${state.feedback.ok?'ok':'bad'}">${state.feedback.msg}</div>`;
+  }
+
+  const nextBtn=done?`<button class="btn primary" style="margin-top:10px" onclick="nextTurn()">Continue →</button>`:'';
+
+  return `<div class="modal-overlay"><div class="modal">${headerH}<p class="question">${q}</p>${choicesH}${fb}${nextBtn}</div></div>`;
+}
+
+function endHTML(){
+  const win=state.screen==='win';
+  return `<div class="end-box ${win?'win':'lose'}">
+    <h2>${win?'You win! Chemistry master!':'Game over — the trolls won!'}</h2>
+    <p>${win?`You unlocked all ${GOAL} elements!`:`You unlocked ${state.unlocked.length} / ${GOAL} elements. Study your periodic table and try again!`}</p>
+    ${state.unlocked.length?`<div class="unlocked-list" style="justify-content:center;margin-bottom:12px">${state.unlocked.map(e=>`<span class="unlocked-badge">${e}</span>`).join('')}</div>`:''}
+    <button class="btn primary" onclick="resetGame()">Play again</button>
+  </div>`;
+}
+
+function startGame(){state.screen='game';render();}
+
+function doRoll(){
+  const roll=ri(6)+1;
+  state.roll=roll;
+  state.pos=(state.pos+roll)%SYMBOLS.length;
+  state.phase='rolled';
+  render();
+}
+
+function openQuestion(){
+  const isTroll=Math.random()<0.30;
+  state.isTroll=isTroll;
+  state.trollIdx=ri(TROLL_Q.length);
+  state.elemIdx=state.pos;
+  state.chosen=null;
+  state.feedback=null;
+  state.phase='question';
+  render();
+}
+
+function pickAnswer(i){
+  if(state.chosen!==null)return;
+  state.chosen=i;
+  const troll=state.isTroll;
+  const ans=troll?TROLL_A[state.trollIdx]:CORRECT[state.elemIdx];
+  if(i===ans){
+    if(troll){
+      state.feedback={ok:true,msg:'You defeated the troll!'};
+    } else {
+      const name=NAMES[state.elemIdx];
+      if(!state.unlocked.includes(name)){
+        state.unlocked.push(name);
+        state.feedback={ok:true,msg:`Correct! You unlocked ${name} (${SYMBOLS[state.elemIdx]})! — ${state.unlocked.length}/${GOAL} elements`};
+      } else {
+        state.feedback={ok:true,msg:'Correct! (You already had this element unlocked.)'};
+      }
+    }
+  } else {
+    if(troll){
+      state.lives--;
+      state.feedback={ok:false,msg:`Wrong! The troll laughs at you! You lost a life. Lives left: ${state.lives}`};
+    } else {
+      state.feedback={ok:false,msg:`Wrong! The correct answer was: ${troll?TROLL_C[state.trollIdx][ans]:CHOICES[state.elemIdx][ans]}`};
+    }
+  }
+  render();
+}
+
+function nextTurn(){
+  state.phase='idle';
+  state.chosen=null;
+  state.feedback=null;
+  if(state.unlocked.length>=GOAL){state.screen='win';render();return;}
+  if(state.lives<=0){state.screen='lose';render();return;}
+  render();
+}
+
+function resetGame(){
+  state={screen:'rules',pos:0,lives:3,unlocked:[],roll:null,isTroll:false,trollIdx:0,elemIdx:0,chosen:null,feedback:null,phase:'idle'};
+  render();
+}
+
+render();
+</script>
+</body>
+</html>
